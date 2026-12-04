@@ -1,0 +1,160 @@
+
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.dashboard-welcome {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.dashboard-welcome h1 {
+  color: #111827;
+  font-size: 26px;
+  margin: 0;
+}
+
+.dashboard-welcome p {
+  color: #6b7280;
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+.dashboard-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #4f46e5;
+  background: #eef2ff;
+  padding: 10px 14px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.stat-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 21px;
+  min-width: 0;
+}
+
+.stat-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stat-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: #eef2ff;
+  color: #4f46e5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stat-arrow {
+  color: #9ca3af;
+}
+
+.stat-title {
+  color: #6b7280;
+  font-size: 13px;
+  margin: 19px 0 7px;
+}
+
+.stat-card h2 {
+  color: #111827;
+  font-size: 24px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.stat-description {
+  color: #9ca3af;
+  font-size: 12px;
+  margin: 8px 0 0;
+}
+
+.insights-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.section-heading h2 {
+  color: #111827;
+  font-size: 19px;
+  margin: 0;
+}
+
+.section-heading p {
+  color: #6b7280;
+  font-size: 13px;
+  margin-top: 7px;
+}
+
+.insights-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.insights-icon {
+  background: #eef2ff;
+  color: #4f46e5;
+  padding: 12px;
+  border-radius: 10px;
+}
+
+.insights-content h3 {
+  color: #111827;
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+
+.insights-content p {
+  color: #6b7280;
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+@media (max-width: 1100px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard-welcome {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dashboard-welcome h1 {
+    font-size: 22px;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
