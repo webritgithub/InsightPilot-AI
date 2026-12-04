@@ -553,3 +553,203 @@
 .delete-confirm-button:hover {
   background: #a51f1f;
 }
+
+
+/* ========================================
+   AGENT EXECUTION VISIBILITY
+======================================== */
+
+.execution-panel {
+  width: 100%;
+  margin-top: 18px;
+  margin-bottom: 18px;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+
+/* Execution panel heading */
+
+.execution-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+
+.execution-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #3730a3;
+  font-size: 14px;
+}
+
+
+.execution-panel-title svg {
+  color: #6366f1;
+}
+
+
+.execution-count {
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+
+/* Execution steps container */
+
+.execution-steps {
+  display: flex;
+  flex-direction: column;
+  margin-top: 5px;
+}
+
+
+/* Individual execution step */
+
+.execution-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid #f1f3f6;
+}
+
+
+.execution-step:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+
+/* Status icon */
+
+.execution-step-icon {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+
+.execution-success-icon {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+
+.execution-error-icon {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+
+.execution-pending-icon {
+  background: #fffbeb;
+  color: #d97706;
+}
+
+
+/* Step information */
+
+.execution-step-info {
+  flex: 1;
+  min-width: 0;
+}
+
+
+.execution-step-info strong {
+  display: block;
+  color: #1f2937;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+
+.execution-step-info p {
+  color: #6b7280;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+
+/* Execution status labels */
+
+.execution-status {
+  flex-shrink: 0;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+
+.execution-success {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+
+.execution-error {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+
+.execution-pending {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+
+/* Responsive layout */
+
+@media (max-width: 600px) {
+
+  .execution-panel {
+    padding: 12px;
+  }
+
+  .execution-step {
+    gap: 9px;
+    align-items: flex-start;
+  }
+
+  .execution-step-icon {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+  }
+
+  .execution-step-info strong {
+    font-size: 12px;
+  }
+
+  .execution-step-info p {
+    font-size: 11px;
+  }
+
+  .execution-status {
+    font-size: 9px;
+    padding: 4px 7px;
+  }
+
+}

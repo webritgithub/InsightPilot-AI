@@ -26,6 +26,13 @@ class ChatRequest(BaseModel):
         return value
 
 
+class ExecutionStep(BaseModel):
+    tool: str
+    description: str
+    status: str
+    details: str | None = None
+
+
 class ChatResponse(BaseModel):
     question: str
     message: str
@@ -33,3 +40,6 @@ class ChatResponse(BaseModel):
     conversation_id: str
     chart: dict | None = None
     pending_change: dict | None = None
+    execution_steps: list[ExecutionStep] = Field(
+        default_factory=list
+    )

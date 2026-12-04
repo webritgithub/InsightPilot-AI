@@ -89,6 +89,8 @@ function Assistant() {
         userQuestion,
         conversationId
       );
+      console.log("FULL CHAT RESPONSE:", response);
+      console.log("CHART DATA:", response.chart);
 
       // Save the conversation ID returned by the backend
       if (response.conversation_id) {
@@ -112,6 +114,7 @@ function Assistant() {
           pendingChangeStatus: response.pending_change
             ? "awaiting_confirmation"
             : null,
+          executionSteps: response.execution_steps || [],
           pendingAction: false,
           actionError: null,
           actionResult: null
@@ -128,7 +131,8 @@ function Assistant() {
           role: "assistant",
           content: "Sorry, something went wrong while contacting InsightPilot AI. Please check your backend connection and try again.",
           chart: null,
-          pendingChange: null
+          pendingChange: null,
+          executionSteps: []
         }
       ]);
 
@@ -357,6 +361,125 @@ function Assistant() {
                       </ReactMarkdown>
 
                     </div>
+
+
+                    {/* Agent Execution Visibility */}
+
+                    {message.executionSteps?.length > 0 && (
+
+                      <div className="execution-panel">
+
+                        <div className="execution-panel-header">
+
+                          <div className="execution-panel-title">
+                            <Database size={18} />
+                            <strong>Execution Details</strong>
+                          </div>
+
+                          <span className="execution-count">
+                            {message.executionSteps.filter(
+                              (step) => step.status === "success"
+                            ).length} completed
+                          </span>
+
+                        </div>
+
+
+                        <div className="execution-steps">
+
+                          {message.executionSteps.map((step, stepIndex) => {
+
+                            const toolLabels = {
+                              inspect_database_schema: "Inspect Database Schema",
+                              run_select_query: "Run SELECT Query",
+                              analyze_query_results: "Analyze Query Results",
+                              create_visualization: "Create Visualization",
+                              propose_insert_record: "Prepare Insert Proposal",
+                              propose_update_record: "Prepare Update Proposal",
+                              propose_delete_record: "Prepare Delete Proposal"
+                            };
+
+                            const isError = step.status === "error";
+
+                            const isPending =
+                              step.status === "awaiting_confirmation";
+
+                            return (
+
+                              <div
+                                className="execution-step"
+                                key={`${step.tool}-${stepIndex}`}
+                              >
+
+                                <div
+                                  className={`execution-step-icon ${
+                                    isError
+                                      ? "execution-error-icon"
+                                      : isPending
+                                        ? "execution-pending-icon"
+                                        : "execution-success-icon"
+                                  }`}
+                                >
+
+                                  {isError ? (
+
+                                    <X size={17} />
+
+                                  ) : isPending ? (
+
+                                    <ShieldCheck size={17} />
+
+                                  ) : (
+
+                                    <Check size={17} />
+
+                                  )}
+
+                                </div>
+
+
+                                <div className="execution-step-info">
+
+                                  <strong>
+                                    {toolLabels[step.tool] || step.tool}
+                                  </strong>
+
+                                  <p>
+                                    {step.details || step.description}
+                                  </p>
+
+                                </div>
+
+
+                                <span
+                                  className={`execution-status ${
+                                    isError
+                                      ? "execution-error"
+                                      : isPending
+                                        ? "execution-pending"
+                                        : "execution-success"
+                                  }`}
+                                >
+
+                                  {isError
+                                    ? "Failed"
+                                    : isPending
+                                      ? "Awaiting approval"
+                                      : "Success"}
+
+                                </span>
+
+                              </div>
+
+                            );
+
+                          })}
+
+                        </div>
+
+                      </div>
+
+                    )}
 
 
                     {/* Database confirmation card */}

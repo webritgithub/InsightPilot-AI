@@ -85,13 +85,19 @@ def initialize_conversation_database():
         connection.close()
 
 
+
+
 def get_conversation_history(
     conversation_id: str,
-    limit: int = 20
+    limit: int = 6
 ) -> list:
     """
-    Retrieve the most recent messages for a conversation.
+    Retrieve recent conversation messages while controlling
+    the amount of context sent to the AI model.
     """
+
+    MAX_HISTORY_CHARS = 6000
+    MAX_MESSAGE_CHARS = 2500
 
     connection = get_connection()
 
@@ -106,18 +112,40 @@ def get_conversation_history(
                 LIMIT ?
             )
             ORDER BY id ASC
-        """, (conversation_id, limit)).fetchall()
+        """, (
+            conversation_id,
+            limit
+        )).fetchall()
 
-        return [
-            {
+        history = []
+        remaining_chars = MAX_HISTORY_CHARS
+
+        for row in reversed(rows):
+
+            if remaining_chars <= 0:
+                break
+
+            content = row["content"] or ""
+            content = content[:MAX_MESSAGE_CHARS]
+            content = content[:remaining_chars]
+
+            if not content:
+                continue
+
+            history.append({
                 "role": row["role"],
-                "content": row["content"]
-            }
-            for row in rows
-        ]
+                "content": content
+            })
+
+            remaining_chars -= len(content)
+
+        history.reverse()
+
+        return history
 
     finally:
         connection.close()
+
 
 
 def save_conversation_turn(
