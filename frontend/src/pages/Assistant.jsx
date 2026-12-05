@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 import ReactMarkdown from "react-markdown";
 import Plot from "react-plotly.js";
@@ -16,13 +16,19 @@ import {
   Check,
   X,
   LoaderCircle,
-  ShieldCheck
+  ShieldCheck,
+  Plus,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen
 } from "lucide-react";
 
 import {
   sendChatMessage,
   confirmDatabaseChange,
-  cancelDatabaseChange
+  cancelDatabaseChange,
+  getConversations,
+  getConversationMessages
 } from "../services/api";
 
 import "./Assistant.css";
@@ -36,12 +42,22 @@ function Assistant() {
 
   const [loading, setLoading] = useState(false);
 
-  // Restore the active conversation ID from browser storage
+  // Active conversation
   const [conversationId, setConversationId] = useState(
     () => localStorage.getItem("insightpilot_conversation_id") || null
   );
 
+  // Conversation management
+  const [conversations, setConversations] = useState([]);
 
+  const [loadingConversations, setLoadingConversations] = useState(true);
+
+  const [switchingConversation, setSwitchingConversation] = useState(false);
+
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
+
+  // Suggested questions
   const suggestions = [
     {
       icon: BarChart3,
@@ -61,12 +77,241 @@ function Assistant() {
   ];
 
 
-  // Send the user's question to the AI agent
+  // Load all saved conversations
+  async function loadConversations() {
+
+    try {
+
+      const data = await getConversations();
+
+      setConversations(Array.isArray(data) ? data : []);
+
+    } catch (error) {
+
+      console.error("Failed to load conversations:", error);
+
+    } finally {
+
+      setLoadingConversations(false);
+
+    }
+
+  }
+
+
+useEffect(() => {
+
+  async function initializeAssistant() {
+
+    try {
+
+      setLoadingConversations(true);
+
+      const data = await getConversations();
+
+      const savedConversations = Array.isArray(data) ? data : [];
+
+      setConversations(savedConversations);
+
+      // Restore previously active conversation
+      const savedId = localStorage.getItem(
+        "insightpilot_conversation_id"
+      );
+
+      if (
+        savedId &&
+        savedConversations.some(
+          (conversation) =>
+            conversation.conversation_id === savedId
+        )
+      ) {
+
+        setSwitchingConversation(true);
+
+        const response = await getConversationMessages(savedId);
+
+        const savedMessages = Array.isArray(response)
+          ? response
+          : response.messages || [];
+
+        setMessages(
+          savedMessages.map((message) => ({
+            role: message.role,
+            content: message.content || "",
+            chart: message.chart || null,
+            pendingChange: message.pending_change || null,
+            pendingChangeStatus: message.pending_change
+              ? "awaiting_confirmation"
+              : null,
+            executionSteps: message.execution_steps || [],
+            pendingAction: false,
+            actionError: null,
+            actionResult: null
+          }))
+        );
+
+      } else {
+
+        saveActiveConversation(null);
+
+      }
+
+    } catch (error) {
+
+      console.error("Assistant initialization error:", error);
+
+    } finally {
+
+      setLoadingConversations(false);
+      setSwitchingConversation(false);
+
+    }
+
+  }
+
+  initializeAssistant();
+
+}, []);
+
+
+  // Save active conversation ID
+  function saveActiveConversation(id) {
+
+    setConversationId(id);
+
+    if (id) {
+
+      localStorage.setItem(
+        "insightpilot_conversation_id",
+        id
+      );
+
+    } else {
+
+      localStorage.removeItem(
+        "insightpilot_conversation_id"
+      );
+
+    }
+
+  }
+
+
+  // Start a new conversation
+  function handleNewChat() {
+
+    if (loading || switchingConversation) {
+      return;
+    }
+
+    setMessages([]);
+
+    setQuestion("");
+
+    saveActiveConversation(null);
+
+  }
+
+
+  // Select an existing conversation
+  async function handleSelectConversation(id) {
+
+    if (
+      !id ||
+      id === conversationId ||
+      loading ||
+      switchingConversation
+    ) {
+      return;
+    }
+
+    try {
+
+      setSwitchingConversation(true);
+
+      setMessages([]);
+
+      setQuestion("");
+
+      const response = await getConversationMessages(id);
+
+      const savedMessages = Array.isArray(response)
+        ? response
+        : response.messages || [];
+
+      const restoredMessages = savedMessages.map((message) => ({
+        role: message.role,
+        content: message.content || "",
+        chart: message.chart || null,
+        pendingChange: message.pending_change || null,
+        pendingChangeStatus: message.pending_change
+          ? "awaiting_confirmation"
+          : null,
+        executionSteps: message.execution_steps || [],
+        pendingAction: false,
+        actionError: null,
+        actionResult: null
+      }));
+
+      setMessages(restoredMessages);
+
+      saveActiveConversation(id);
+
+    } catch (error) {
+
+      console.error("Failed to restore conversation:", error);
+
+      alert("Could not load this conversation. Please try again.");
+
+    } finally {
+
+      setSwitchingConversation(false);
+
+    }
+
+  }
+
+
+  // Generate conversation title
+  
+function getConversationTitle(conversation) {
+
+  const text =
+    conversation.title ||
+    conversation.last_message ||
+    conversation.preview ||
+    conversation.first_message ||
+    "New Conversation";
+
+  // Remove Markdown formatting
+  const cleanText = String(text)
+    .replace(/\*\*/g, "")
+    .replace(/__/g, "")
+    .replace(/\*/g, "")
+    .replace(/_/g, "")
+    .replace(/`/g, "")
+    .replace(/#{1,6}\s?/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return cleanText.length > 38
+    ? cleanText.substring(0, 38) + "..."
+    : cleanText;
+
+}
+
+
+
+  // Send message to AI agent
   async function handleSendMessage(message = question) {
 
     const userQuestion = message.trim();
 
-    if (!userQuestion || loading) {
+    if (
+      !userQuestion ||
+      loading ||
+      switchingConversation
+    ) {
       return;
     }
 
@@ -84,26 +329,19 @@ function Assistant() {
 
     try {
 
-      // Send the question along with the current conversation ID
       const response = await sendChatMessage(
         userQuestion,
         conversationId
       );
-      console.log("FULL CHAT RESPONSE:", response);
-      console.log("CHART DATA:", response.chart);
 
-      // Save the conversation ID returned by the backend
+      // Save returned conversation ID
       if (response.conversation_id) {
 
-        setConversationId(response.conversation_id);
-
-        localStorage.setItem(
-          "insightpilot_conversation_id",
-          response.conversation_id
-        );
+        saveActiveConversation(response.conversation_id);
 
       }
 
+      // Add AI response
       setMessages((previousMessages) => [
         ...previousMessages,
         {
@@ -121,6 +359,9 @@ function Assistant() {
         }
       ]);
 
+      // Refresh conversation history
+      await loadConversations();
+
     } catch (error) {
 
       console.error("Assistant Error:", error);
@@ -129,7 +370,8 @@ function Assistant() {
         ...previousMessages,
         {
           role: "assistant",
-          content: "Sorry, something went wrong while contacting InsightPilot AI. Please check your backend connection and try again.",
+          content:
+            "Sorry, something went wrong while contacting InsightPilot AI. Please check your backend connection and try again.",
           chart: null,
           pendingChange: null,
           executionSteps: []
@@ -145,7 +387,7 @@ function Assistant() {
   }
 
 
-  // Confirm or cancel a database change
+  // Confirm or cancel database change
   async function handleDatabaseAction(
     proposalId,
     messageIndex,
@@ -162,7 +404,6 @@ function Assistant() {
       return;
     }
 
-    // Disable buttons while processing
     setMessages((previousMessages) =>
       previousMessages.map((message, index) =>
         index === messageIndex
@@ -189,7 +430,6 @@ function Assistant() {
 
       }
 
-      // Update the proposal card
       setMessages((previousMessages) =>
         previousMessages.map((message, index) =>
           index === messageIndex
@@ -247,60 +487,105 @@ function Assistant() {
 
   return (
 
-    <div className="assistant-page">
+    <div className="assistant-workspace">
 
-      {messages.length === 0 ? (
+      {/* Conversation Sidebar */}
 
-        <>
+      <aside
+        className={`conversation-sidebar ${
+          sidebarOpen ? "conversation-sidebar-open" : "conversation-sidebar-closed"
+        }`}
+      >
 
-          <div className="assistant-welcome">
+        <div className="conversation-sidebar-header">
 
-            <div className="assistant-bot-icon">
-              <Bot size={30} />
-            </div>
+          <div className="conversation-sidebar-heading">
 
-            <h1>Welcome to InsightPilot AI</h1>
+            <MessageSquare size={19} />
 
-            <p>
-              Your intelligent business assistant.
-              Ask questions about your business data
-              and discover meaningful insights.
-            </p>
+            <span>Conversations</span>
 
           </div>
 
+          <button
+            className="conversation-collapse-button"
+            onClick={() => setSidebarOpen(false)}
+            title="Close conversation sidebar"
+          >
+            <PanelLeftClose size={18} />
+          </button>
 
-          <div className="assistant-suggestions">
+        </div>
 
-            <h3>
-              <Sparkles size={17} />
-              Try asking something
-            </h3>
 
-            <div className="suggestion-grid">
+        {/* New Chat */}
 
-              {suggestions.map((item) => {
+        <button
+          className="new-chat-button"
+          onClick={handleNewChat}
+          disabled={loading || switchingConversation}
+        >
 
-                const Icon = item.icon;
+          <Plus size={19} />
+
+          <span>New Chat</span>
+
+        </button>
+
+
+        {/* Conversation History */}
+
+        <div className="conversation-history">
+
+          <div className="conversation-history-title">
+            YOUR HISTORY
+          </div>
+
+
+          {loadingConversations ? (
+
+            <div className="conversation-loading">
+              <LoaderCircle size={17} className="button-spinner" />
+              Loading conversations...
+            </div>
+
+          ) : conversations.length === 0 ? (
+
+            <div className="conversation-empty">
+              <MessageSquare size={24} />
+
+              <p>No conversations yet.</p>
+
+              <span>Start a new chat to begin.</span>
+            </div>
+
+          ) : (
+
+            <div className="conversation-list">
+
+              {conversations.map((conversation) => {
+
+                const id = conversation.conversation_id;
 
                 return (
 
                   <button
-                    className="suggestion-card"
-                    key={item.title}
-                    onClick={() =>
-                      handleSendMessage(item.question)
-                    }
-                    disabled={loading}
+                    key={id}
+                    className={`conversation-item ${
+                      conversationId === id
+                        ? "conversation-item-active"
+                        : ""
+                    }`}
+                    onClick={() => handleSelectConversation(id)}
+                    disabled={loading || switchingConversation}
+                    title={getConversationTitle(conversation)}
                   >
 
-                    <div className="suggestion-icon">
-                      <Icon size={20} />
-                    </div>
+                    <MessageSquare size={17} />
 
-                    <h4>{item.title}</h4>
-
-                    <p>{item.question}</p>
+                    <span>
+                      {getConversationTitle(conversation)}
+                    </span>
 
                   </button>
 
@@ -310,558 +595,658 @@ function Assistant() {
 
             </div>
 
-          </div>
+          )}
 
-        </>
+        </div>
 
-      ) : (
 
-        <div className="chat-messages">
+        <div className="conversation-sidebar-footer">
 
-          {messages.map((message, index) => (
+          <Bot size={17} />
 
-            <div
-              className={`chat-message ${message.role}`}
-              key={index}
+          <span>InsightPilot AI</span>
+
+        </div>
+
+      </aside>
+
+
+      {/* Main Assistant Area */}
+
+      <main className="assistant-page">
+
+        {/* Sidebar Toggle */}
+
+        {!sidebarOpen && (
+
+          <div className="assistant-toolbar">
+
+            <button
+              className="conversation-open-button"
+              onClick={() => setSidebarOpen(true)}
+              title="Open conversation history"
             >
 
-              <div className="chat-message-icon">
+              <PanelLeftOpen size={19} />
 
-                {message.role === "user" ? (
-                  <User size={18} />
-                ) : (
-                  <Bot size={18} />
-                )}
+            </button>
+
+            <span>AI Assistant</span>
+
+          </div>
+
+        )}
+
+
+        {/* Conversation Loading */}
+
+        {switchingConversation ? (
+
+          <div className="conversation-switch-loading">
+
+            <LoaderCircle size={25} className="button-spinner" />
+
+            <p>Loading conversation...</p>
+
+          </div>
+
+        ) : messages.length === 0 ? (
+
+          <>
+
+            <div className="assistant-welcome">
+
+              <div className="assistant-bot-icon">
+                <Bot size={30} />
+              </div>
+
+              <h1>Welcome to InsightPilot AI</h1>
+
+              <p>
+                Your intelligent business assistant.
+                Ask questions about your business data
+                and discover meaningful insights.
+              </p>
+
+            </div>
+
+
+            <div className="assistant-suggestions">
+
+              <h3>
+                <Sparkles size={17} />
+                Try asking something
+              </h3>
+
+              <div className="suggestion-grid">
+
+                {suggestions.map((item) => {
+
+                  const Icon = item.icon;
+
+                  return (
+
+                    <button
+                      className="suggestion-card"
+                      key={item.title}
+                      onClick={() =>
+                        handleSendMessage(item.question)
+                      }
+                      disabled={loading}
+                    >
+
+                      <div className="suggestion-icon">
+                        <Icon size={20} />
+                      </div>
+
+                      <h4>{item.title}</h4>
+
+                      <p>{item.question}</p>
+
+                    </button>
+
+                  );
+
+                })}
 
               </div>
 
+            </div>
 
-              <div className="chat-message-content">
+          </>
 
-                <strong>
-                  {message.role === "user"
-                    ? "You"
-                    : "InsightPilot AI"}
-                </strong>
+        ) : (
 
+          <div className="chat-messages">
 
-                {message.role === "assistant" ? (
+            {messages.map((message, index) => (
 
-                  <>
+              <div
+                className={`chat-message ${message.role}`}
+                key={index}
+              >
 
-                    <div className="markdown-content">
+                <div className="chat-message-icon">
 
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                        components={{
-                          img: () => null
-                        }}
-                      >
-                        {message.content}
-                      </ReactMarkdown>
+                  {message.role === "user" ? (
+                    <User size={18} />
+                  ) : (
+                    <Bot size={18} />
+                  )}
 
-                    </div>
+                </div>
 
 
-                    {/* Agent Execution Visibility */}
+                <div className="chat-message-content">
 
-                    {message.executionSteps?.length > 0 && (
+                  <strong>
+                    {message.role === "user"
+                      ? "You"
+                      : "InsightPilot AI"}
+                  </strong>
 
-                      <div className="execution-panel">
 
-                        <div className="execution-panel-header">
+                  {message.role === "assistant" ? (
 
-                          <div className="execution-panel-title">
-                            <Database size={18} />
-                            <strong>Execution Details</strong>
+                    <>
+
+                      <div className="markdown-content">
+
+                        <ReactMarkdown
+                          remarkPlugins={[remarkGfm]}
+                          components={{
+                            img: () => null
+                          }}
+                        >
+                          {message.content}
+                        </ReactMarkdown>
+
+                      </div>
+
+
+                      {/* Agent Execution Visibility */}
+
+                      {message.executionSteps?.length > 0 && (
+
+                        <div className="execution-panel">
+
+                          <div className="execution-panel-header">
+
+                            <div className="execution-panel-title">
+                              <Database size={18} />
+                              <strong>Execution Details</strong>
+                            </div>
+
+                            <span className="execution-count">
+                              {message.executionSteps.filter(
+                                (step) => step.status === "success"
+                              ).length} completed
+                            </span>
+
                           </div>
 
-                          <span className="execution-count">
-                            {message.executionSteps.filter(
-                              (step) => step.status === "success"
-                            ).length} completed
-                          </span>
 
-                        </div>
+                          <div className="execution-steps">
 
+                            {message.executionSteps.map((step, stepIndex) => {
 
-                        <div className="execution-steps">
+                              const toolLabels = {
+                                inspect_database_schema: "Inspect Database Schema",
+                                run_select_query: "Run SELECT Query",
+                                analyze_query_results: "Analyze Query Results",
+                                create_visualization: "Create Visualization",
+                                propose_insert_record: "Prepare Insert Proposal",
+                                propose_update_record: "Prepare Update Proposal",
+                                propose_delete_record: "Prepare Delete Proposal"
+                              };
 
-                          {message.executionSteps.map((step, stepIndex) => {
+                              const isError = step.status === "error";
 
-                            const toolLabels = {
-                              inspect_database_schema: "Inspect Database Schema",
-                              run_select_query: "Run SELECT Query",
-                              analyze_query_results: "Analyze Query Results",
-                              create_visualization: "Create Visualization",
-                              propose_insert_record: "Prepare Insert Proposal",
-                              propose_update_record: "Prepare Update Proposal",
-                              propose_delete_record: "Prepare Delete Proposal"
-                            };
+                              const isPending =
+                                step.status === "awaiting_confirmation";
 
-                            const isError = step.status === "error";
-
-                            const isPending =
-                              step.status === "awaiting_confirmation";
-
-                            return (
-
-                              <div
-                                className="execution-step"
-                                key={`${step.tool}-${stepIndex}`}
-                              >
+                              return (
 
                                 <div
-                                  className={`execution-step-icon ${
-                                    isError
-                                      ? "execution-error-icon"
-                                      : isPending
-                                        ? "execution-pending-icon"
-                                        : "execution-success-icon"
-                                  }`}
+                                  className="execution-step"
+                                  key={`${step.tool}-${stepIndex}`}
                                 >
 
-                                  {isError ? (
+                                  <div
+                                    className={`execution-step-icon ${
+                                      isError
+                                        ? "execution-error-icon"
+                                        : isPending
+                                          ? "execution-pending-icon"
+                                          : "execution-success-icon"
+                                    }`}
+                                  >
 
-                                    <X size={17} />
+                                    {isError ? (
+                                      <X size={17} />
+                                    ) : isPending ? (
+                                      <ShieldCheck size={17} />
+                                    ) : (
+                                      <Check size={17} />
+                                    )}
 
-                                  ) : isPending ? (
+                                  </div>
 
-                                    <ShieldCheck size={17} />
 
-                                  ) : (
+                                  <div className="execution-step-info">
 
-                                    <Check size={17} />
+                                    <strong>
+                                      {toolLabels[step.tool] || step.tool}
+                                    </strong>
 
-                                  )}
+                                    <p>
+                                      {step.details || step.description}
+                                    </p>
+
+                                  </div>
+
+
+                                  <span
+                                    className={`execution-status ${
+                                      isError
+                                        ? "execution-error"
+                                        : isPending
+                                          ? "execution-pending"
+                                          : "execution-success"
+                                    }`}
+                                  >
+
+                                    {isError
+                                      ? "Failed"
+                                      : isPending
+                                        ? "Awaiting approval"
+                                        : "Success"}
+
+                                  </span>
 
                                 </div>
 
+                              );
 
-                                <div className="execution-step-info">
+                            })}
+
+                          </div>
+
+                        </div>
+
+                      )}
+
+
+                      {/* Database Confirmation Card */}
+
+                      {message.pendingChange && (() => {
+
+                        const change = message.pendingChange;
+
+                        const operation = change.operation || "INSERT";
+
+                        const isDelete = operation === "DELETE";
+
+                        const isUpdate = operation === "UPDATE";
+
+                        const displayedValues = isDelete
+                          ? change.old_values || {}
+                          : change.values || change.new_values || {};
+
+                        return (
+
+                          <div className={`pending-change-card ${isDelete ? "delete-change-card" : ""}`}>
+
+                            <div className="pending-change-header">
+
+                              <ShieldCheck size={22} />
+
+                              <h3>
+                                {isDelete
+                                  ? "Delete Record Request"
+                                  : "Database Change Request"}
+                              </h3>
+
+                            </div>
+
+
+                            <div className="pending-change-details">
+
+                              <p>
+                                <strong>Operation:</strong> {operation}
+                              </p>
+
+                              <p>
+                                <strong>Table:</strong> {change.table}
+                              </p>
+
+                              {change.record_id && (
+
+                                <p>
+                                  <strong>Record ID:</strong> {change.record_id}
+                                </p>
+
+                              )}
+
+                            </div>
+
+
+                            {change.old_values && (
+
+                              <>
+
+                                <h4>
+                                  {isDelete
+                                    ? "Record to Be Deleted"
+                                    : "Existing Values"}
+                                </h4>
+
+                                <div className="pending-change-values">
+
+                                  {Object.entries(change.old_values).map(([key, value]) => (
+
+                                    <p key={key}>
+                                      <strong>{key}:</strong> {String(value ?? "NULL")}
+                                    </p>
+
+                                  ))}
+
+                                </div>
+
+                              </>
+
+                            )}
+
+
+                            {!isDelete && (
+
+                              <>
+
+                                <h4>
+                                  {isUpdate
+                                    ? "Proposed Updated Values"
+                                    : "Values to Be Inserted"}
+                                </h4>
+
+                                <div className="pending-change-values">
+
+                                  {Object.entries(displayedValues).map(([key, value]) => (
+
+                                    <p key={key}>
+                                      <strong>{key}:</strong> {String(value ?? "NULL")}
+                                    </p>
+
+                                  ))}
+
+                                </div>
+
+                              </>
+
+                            )}
+
+
+                            {isDelete && (
+
+                              <div className="pending-change-warning delete-warning">
+
+                                <X size={16} />
+
+                                This record will be permanently deleted from the database.
+                                This action cannot be undone.
+
+                              </div>
+
+                            )}
+
+
+                            <p className="proposal-id">
+                              Proposal ID: {change.proposal_id}
+                            </p>
+
+
+                            {message.pendingChangeStatus === "awaiting_confirmation" && (
+
+                              <>
+
+                                {!isDelete && (
+
+                                  <div className="pending-change-warning">
+
+                                    <ShieldCheck size={16} />
+
+                                    Please review the proposed changes before approving.
+
+                                  </div>
+
+                                )}
+
+
+                                <div className="pending-change-actions">
+
+                                  <button
+                                    className={isDelete
+                                      ? "confirm-change-button delete-confirm-button"
+                                      : "confirm-change-button"
+                                    }
+                                    onClick={() =>
+                                      handleDatabaseAction(
+                                        change.proposal_id,
+                                        index,
+                                        "confirm"
+                                      )
+                                    }
+                                    disabled={message.pendingAction}
+                                  >
+
+                                    {message.pendingAction ? (
+                                      <LoaderCircle
+                                        size={17}
+                                        className="button-spinner"
+                                      />
+                                    ) : (
+                                      <Check size={17} />
+                                    )}
+
+                                    {isDelete ? "Confirm Delete" : "Confirm"}
+
+                                  </button>
+
+
+                                  <button
+                                    className="cancel-change-button"
+                                    onClick={() =>
+                                      handleDatabaseAction(
+                                        change.proposal_id,
+                                        index,
+                                        "cancel"
+                                      )
+                                    }
+                                    disabled={message.pendingAction}
+                                  >
+
+                                    <X size={17} />
+
+                                    Cancel
+
+                                  </button>
+
+                                </div>
+
+                              </>
+
+                            )}
+
+
+                            {message.pendingChangeStatus === "confirmed" && (
+
+                              <div className="change-success">
+
+                                <Check size={18} />
+
+                                <div>
 
                                   <strong>
-                                    {toolLabels[step.tool] || step.tool}
+                                    {isDelete
+                                      ? "Record deleted successfully"
+                                      : "Change completed successfully"}
                                   </strong>
 
                                   <p>
-                                    {step.details || step.description}
+                                    {message.actionResult?.message}
                                   </p>
 
                                 </div>
 
+                              </div>
 
-                                <span
-                                  className={`execution-status ${
-                                    isError
-                                      ? "execution-error"
-                                      : isPending
-                                        ? "execution-pending"
-                                        : "execution-success"
-                                  }`}
-                                >
+                            )}
 
-                                  {isError
-                                    ? "Failed"
-                                    : isPending
-                                      ? "Awaiting approval"
-                                      : "Success"}
 
-                                </span>
+                            {message.pendingChangeStatus === "cancelled" && (
+
+                              <div className="change-cancelled">
+
+                                <X size={18} />
+
+                                <div>
+
+                                  <strong>Change cancelled</strong>
+
+                                  <p>
+                                    No database changes were made.
+                                  </p>
+
+                                </div>
 
                               </div>
 
-                            );
-
-                          })}
-
-                        </div>
-
-                      </div>
-
-                    )}
+                            )}
 
 
-                    {/* Database confirmation card */}
+                            {message.actionError && (
 
-                    {message.pendingChange && (() => {
+                              <div className="change-error">
 
-                      const change = message.pendingChange;
+                                <strong>Operation failed</strong>
 
-                      const operation = change.operation || "INSERT";
+                                <p>{message.actionError}</p>
 
-                      const isDelete = operation === "DELETE";
-
-                      const isUpdate = operation === "UPDATE";
-
-                      const displayedValues = isDelete
-                        ? change.old_values || {}
-                        : change.values || change.new_values || {};
-
-                      return (
-
-                        <div className={`pending-change-card ${isDelete ? "delete-change-card" : ""}`}>
-
-                          <div className="pending-change-header">
-
-                            <ShieldCheck size={22} />
-
-                            <h3>
-                              {isDelete
-                                ? "Delete Record Request"
-                                : "Database Change Request"}
-                            </h3>
-
-                          </div>
-
-
-                          <div className="pending-change-details">
-
-                            <p>
-                              <strong>Operation:</strong> {operation}
-                            </p>
-
-                            <p>
-                              <strong>Table:</strong> {change.table}
-                            </p>
-
-                            {change.record_id && (
-
-                              <p>
-                                <strong>Record ID:</strong> {change.record_id}
-                              </p>
+                              </div>
 
                             )}
 
                           </div>
 
-
-                          {/* Existing values for UPDATE and DELETE */}
-
-                          {change.old_values && (
-
-                            <>
-
-                              <h4>
-                                {isDelete
-                                  ? "Record to Be Deleted"
-                                  : "Existing Values"}
-                              </h4>
-
-                              <div className="pending-change-values">
-
-                                {Object.entries(change.old_values).map(([key, value]) => (
-
-                                  <p key={key}>
-                                    <strong>{key}:</strong> {String(value ?? "NULL")}
-                                  </p>
-
-                                ))}
-
-                              </div>
-
-                            </>
-
-                          )}
-
-
-                          {/* New values for INSERT and UPDATE */}
-
-                          {!isDelete && (
-
-                            <>
-
-                              <h4>
-                                {isUpdate
-                                  ? "Proposed Updated Values"
-                                  : "Values to Be Inserted"}
-                              </h4>
-
-                              <div className="pending-change-values">
-
-                                {Object.entries(displayedValues).map(([key, value]) => (
-
-                                  <p key={key}>
-                                    <strong>{key}:</strong> {String(value ?? "NULL")}
-                                  </p>
-
-                                ))}
-
-                              </div>
-
-                            </>
-
-                          )}
-
-
-                          {/* Special warning for DELETE */}
-
-                          {isDelete && (
-
-                            <div className="pending-change-warning delete-warning">
-
-                              <X size={16} />
-
-                              This record will be permanently deleted from the database.
-                              This action cannot be undone.
-
-                            </div>
-
-                          )}
-
-
-                          <p className="proposal-id">
-                            Proposal ID: {change.proposal_id}
-                          </p>
-
-
-                          {/* Awaiting confirmation */}
-
-                          {message.pendingChangeStatus === "awaiting_confirmation" && (
-
-                            <>
-
-                              {!isDelete && (
-
-                                <div className="pending-change-warning">
-
-                                  <ShieldCheck size={16} />
-
-                                  Please review the proposed changes before approving.
-
-                                </div>
-
-                              )}
-
-
-                              <div className="pending-change-actions">
-
-                                <button
-                                  className={isDelete
-                                    ? "confirm-change-button delete-confirm-button"
-                                    : "confirm-change-button"
-                                  }
-                                  onClick={() =>
-                                    handleDatabaseAction(
-                                      change.proposal_id,
-                                      index,
-                                      "confirm"
-                                    )
-                                  }
-                                  disabled={message.pendingAction}
-                                >
-
-                                  {message.pendingAction ? (
-
-                                    <LoaderCircle
-                                      size={17}
-                                      className="button-spinner"
-                                    />
-
-                                  ) : (
-
-                                    <Check size={17} />
-
-                                  )}
-
-                                  {isDelete ? "Confirm Delete" : "Confirm"}
-
-                                </button>
-
-
-                                <button
-                                  className="cancel-change-button"
-                                  onClick={() =>
-                                    handleDatabaseAction(
-                                      change.proposal_id,
-                                      index,
-                                      "cancel"
-                                    )
-                                  }
-                                  disabled={message.pendingAction}
-                                >
-
-                                  <X size={17} />
-
-                                  Cancel
-
-                                </button>
-
-                              </div>
-
-                            </>
-
-                          )}
-
-
-                          {/* Successful confirmation */}
-
-                          {message.pendingChangeStatus === "confirmed" && (
-
-                            <div className="change-success">
-
-                              <Check size={18} />
-
-                              <div>
-
-                                <strong>
-                                  {isDelete
-                                    ? "Record deleted successfully"
-                                    : "Change completed successfully"}
-                                </strong>
-
-                                <p>
-                                  {message.actionResult?.message}
-                                </p>
-
-                              </div>
-
-                            </div>
-
-                          )}
-
-
-                          {/* Cancelled proposal */}
-
-                          {message.pendingChangeStatus === "cancelled" && (
-
-                            <div className="change-cancelled">
-
-                              <X size={18} />
-
-                              <div>
-
-                                <strong>Change cancelled</strong>
-
-                                <p>
-                                  No database changes were made.
-                                </p>
-
-                              </div>
-
-                            </div>
-
-                          )}
-
-
-                          {/* API error */}
-
-                          {message.actionError && (
-
-                            <div className="change-error">
-
-                              <strong>Operation failed</strong>
-
-                              <p>{message.actionError}</p>
-
-                            </div>
-
-                          )}
+                        );
+
+                      })()}
+
+
+                      {/* Plotly Chart */}
+
+                      {message.chart && (
+
+                        <div className="chat-chart-container">
+
+                          <Plot
+                            data={message.chart.data}
+                            layout={{
+                              ...message.chart.layout,
+                              autosize: true
+                            }}
+                            config={{
+                              responsive: true,
+                              displaylogo: false
+                            }}
+                            useResizeHandler={true}
+                            style={{
+                              width: "100%",
+                              height: "420px"
+                            }}
+                          />
 
                         </div>
 
-                      );
+                      )}
 
-                    })()}
+                    </>
 
+                  ) : (
 
-                    {/* Plotly chart */}
+                    <p>{message.content}</p>
 
-                    {message.chart && (
+                  )}
 
-                      <div className="chat-chart-container">
-
-                        <Plot
-                          data={message.chart.data}
-                          layout={{
-                            ...message.chart.layout,
-                            autosize: true
-                          }}
-                          config={{
-                            responsive: true,
-                            displaylogo: false
-                          }}
-                          useResizeHandler={true}
-                          style={{
-                            width: "100%",
-                            height: "420px"
-                          }}
-                        />
-
-                      </div>
-
-                    )}
-
-                  </>
-
-                ) : (
-
-                  <p>{message.content}</p>
-
-                )}
+                </div>
 
               </div>
 
-            </div>
-
-          ))}
+            ))}
 
 
-          {loading && (
+            {loading && (
 
-            <div className="chat-loading">
+              <div className="chat-loading">
 
-              <Bot size={19} />
+                <Bot size={19} />
 
-              InsightPilot AI is thinking...
+                InsightPilot AI is thinking...
 
-            </div>
+              </div>
 
-          )}
+            )}
 
-        </div>
+          </div>
 
-      )}
+        )}
 
 
-      <form
-        className="assistant-chat-area"
-        onSubmit={(event) => {
-          event.preventDefault();
-          handleSendMessage();
-        }}
-      >
+        {/* Message Input */}
 
-        <div className="assistant-input-box">
+        <form
+          className="assistant-chat-area"
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleSendMessage();
+          }}
+        >
 
-          <textarea
-            placeholder="Ask InsightPilot AI anything about your business data..."
-            rows={2}
-            value={question}
-            onChange={(event) =>
-              setQuestion(event.target.value)
-            }
-            onKeyDown={handleKeyDown}
-            disabled={loading}
-          />
+          <div className="assistant-input-box">
 
-          <button
-            type="submit"
-            disabled={!question.trim() || loading}
-            aria-label="Send message"
-          >
+            <textarea
+              placeholder="Ask InsightPilot AI anything about your business data..."
+              rows={2}
+              value={question}
+              onChange={(event) =>
+                setQuestion(event.target.value)
+              }
+              onKeyDown={handleKeyDown}
+              disabled={loading || switchingConversation}
+            />
 
-            <Send size={19} />
+            <button
+              type="submit"
+              disabled={
+                !question.trim() ||
+                loading ||
+                switchingConversation
+              }
+              aria-label="Send message"
+            >
 
-          </button>
+              <Send size={19} />
 
-        </div>
+            </button>
 
-        <p className="assistant-input-note">
-          Press Enter to send · Shift + Enter for a new line
-        </p>
+          </div>
 
-      </form>
+          <p className="assistant-input-note">
+            Press Enter to send · Shift + Enter for a new line
+          </p>
+
+        </form>
+
+      </main>
 
     </div>
 

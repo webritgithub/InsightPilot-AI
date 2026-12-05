@@ -117,3 +117,61 @@ export async function cancelDatabaseChange(proposalId) {
   return data;
 
 }
+
+ 
+// Fetch all saved conversations
+export async function getConversations() {
+
+  try {
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/conversations`
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        `Conversations API request failed: ${response.status}`
+      );
+    }
+
+    return await response.json();
+
+  } catch (error) {
+
+    console.error("Conversations API Error:", error);
+
+    throw error;
+
+  }
+
+}
+
+
+// Fetch all messages from a selected conversation
+export async function getConversationMessages(conversationId) {
+
+  try {
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/conversations/${encodeURIComponent(conversationId)}/messages`
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.detail || "Could not load conversation messages."
+      );
+    }
+
+    return data;
+
+  } catch (error) {
+
+    console.error("Conversation Messages API Error:", error);
+
+    throw error;
+
+  }
+
+}

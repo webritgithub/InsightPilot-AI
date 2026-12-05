@@ -226,3 +226,66 @@ def save_conversation_turn(
 
     finally:
         connection.close()
+
+
+
+def get_all_conversations():
+    """
+    Retrieve all conversations, ordered by most recently updated.
+    Include the latest message for sidebar display.
+    """
+
+    connection = get_connection()
+
+    try:
+        rows = connection.execute("""
+            SELECT
+                c.conversation_id,
+                c.created_at,
+                c.updated_at,
+                (
+                    SELECT content
+                    FROM conversation_messages m
+                    WHERE m.conversation_id = c.conversation_id
+                    ORDER BY m.id DESC
+                    LIMIT 1
+                ) AS last_message
+            FROM conversations c
+            ORDER BY c.updated_at DESC
+        """).fetchall()
+
+        return [
+            dict(row)
+            for row in rows
+        ]
+
+    finally:
+        connection.close()
+
+
+def get_conversation_messages(conversation_id: str) -> list:
+    """
+    Retrieve all messages belonging to one conversation
+    in chronological order.
+    """
+
+    connection = get_connection()
+
+    try:
+        rows = connection.execute("""
+            SELECT
+                role,
+                content,
+                created_at
+            FROM conversation_messages
+            WHERE conversation_id = ?
+            ORDER BY id ASC
+        """, (conversation_id,)).fetchall()
+
+        return [
+            dict(row)
+            for row in rows
+        ]
+
+    finally:
+        connection.close()
