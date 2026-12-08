@@ -9,9 +9,9 @@ Built with **Python, FastAPI, LangGraph, LangChain, SQLite, Pandas, Plotly, and 
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/eddbeb36-6652-40db-ab08-6ca37578a573" width="40%" />
-  <img src="https://github.com/user-attachments/assets/224faa74-da3d-4a13-9300-078c3867d7ec" width="40%" />
+  <img src="https://github.com/user-attachments/assets/224faa74-da3d-4a13-9300-078c3867d7ec" width="40%"/>
 </p>
-<img src="https://github.com/user-attachments/assets/3950c7b7-fd24-49e2-b5d1-bc6465d0d867" width="40%" /><img src="https://github.com/user-attachments/assets/c47a5a69-c0d6-46b8-a5d2-4dab6441bf2a" width="40%" />
+<img src="https://github.com/user-attachments/assets/3950c7b7-fd24-49e2-b5d1-bc6465d0d867" width="40%" /><img src="https://github.com/user-attachments/assets/c47a5a69-c0d6-46b8-a5d2-4dab6441bf2a" width="30%", height="30%" />
 
 
 
