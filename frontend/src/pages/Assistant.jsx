@@ -20,7 +20,9 @@ import {
   Plus,
   MessageSquare,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  Pencil,
+  Trash2
 } from "lucide-react";
 
 import {
@@ -28,7 +30,9 @@ import {
   confirmDatabaseChange,
   cancelDatabaseChange,
   getConversations,
-  getConversationMessages
+  getConversationMessages,
+  renameConversation,
+  deleteConversation
 } from "../services/api";
 
 import "./Assistant.css";
@@ -42,10 +46,12 @@ function Assistant() {
 
   const [loading, setLoading] = useState(false);
 
+
   // Active conversation
   const [conversationId, setConversationId] = useState(
     () => localStorage.getItem("insightpilot_conversation_id") || null
   );
+
 
   // Conversation management
   const [conversations, setConversations] = useState([]);
@@ -55,6 +61,18 @@ function Assistant() {
   const [switchingConversation, setSwitchingConversation] = useState(false);
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+
+  // Rename conversation
+  const [editingConversationId, setEditingConversationId] = useState(null);
+
+  const [editingTitle, setEditingTitle] = useState("");
+
+  const [savingTitle, setSavingTitle] = useState(false);
+
+
+  // Delete conversation
+  const [deletingConversationId, setDeletingConversationId] = useState(null);
 
 
   // Suggested questions
@@ -99,81 +117,6 @@ function Assistant() {
   }
 
 
-useEffect(() => {
-
-  async function initializeAssistant() {
-
-    try {
-
-      setLoadingConversations(true);
-
-      const data = await getConversations();
-
-      const savedConversations = Array.isArray(data) ? data : [];
-
-      setConversations(savedConversations);
-
-      // Restore previously active conversation
-      const savedId = localStorage.getItem(
-        "insightpilot_conversation_id"
-      );
-
-      if (
-        savedId &&
-        savedConversations.some(
-          (conversation) =>
-            conversation.conversation_id === savedId
-        )
-      ) {
-
-        setSwitchingConversation(true);
-
-        const response = await getConversationMessages(savedId);
-
-        const savedMessages = Array.isArray(response)
-          ? response
-          : response.messages || [];
-
-        setMessages(
-          savedMessages.map((message) => ({
-            role: message.role,
-            content: message.content || "",
-            chart: message.chart || null,
-            pendingChange: message.pending_change || null,
-            pendingChangeStatus: message.pending_change
-              ? "awaiting_confirmation"
-              : null,
-            executionSteps: message.execution_steps || [],
-            pendingAction: false,
-            actionError: null,
-            actionResult: null
-          }))
-        );
-
-      } else {
-
-        saveActiveConversation(null);
-
-      }
-
-    } catch (error) {
-
-      console.error("Assistant initialization error:", error);
-
-    } finally {
-
-      setLoadingConversations(false);
-      setSwitchingConversation(false);
-
-    }
-
-  }
-
-  initializeAssistant();
-
-}, []);
-
-
   // Save active conversation ID
   function saveActiveConversation(id) {
 
@@ -197,16 +140,98 @@ useEffect(() => {
   }
 
 
+  // Initialize assistant and restore previous conversation
+  useEffect(() => {
+
+    async function initializeAssistant() {
+
+      try {
+
+        setLoadingConversations(true);
+
+        const data = await getConversations();
+
+        const savedConversations = Array.isArray(data) ? data : [];
+
+        setConversations(savedConversations);
+
+        const savedId = localStorage.getItem(
+          "insightpilot_conversation_id"
+        );
+
+        if (
+          savedId &&
+          savedConversations.some(
+            (conversation) =>
+              conversation.conversation_id === savedId
+          )
+        ) {
+
+          setSwitchingConversation(true);
+
+          const response = await getConversationMessages(savedId);
+
+          const savedMessages = Array.isArray(response)
+            ? response
+            : response.messages || [];
+
+          setMessages(
+            savedMessages.map((message) => ({
+              role: message.role,
+              content: message.content || "",
+              chart: message.chart || null,
+              pendingChange: message.pending_change || null,
+              pendingChangeStatus: message.pending_change
+                ? "awaiting_confirmation"
+                : null,
+              executionSteps: message.execution_steps || [],
+              pendingAction: false,
+              actionError: null,
+              actionResult: null
+            }))
+          );
+
+          setConversationId(savedId);
+
+        } else {
+
+          saveActiveConversation(null);
+
+        }
+
+      } catch (error) {
+
+        console.error("Assistant initialization error:", error);
+
+      } finally {
+
+        setLoadingConversations(false);
+
+        setSwitchingConversation(false);
+
+      }
+
+    }
+
+    initializeAssistant();
+
+  }, []);
+
+
   // Start a new conversation
   function handleNewChat() {
 
-    if (loading || switchingConversation) {
+    if (loading || switchingConversation || savingTitle || deletingConversationId) {
       return;
     }
 
     setMessages([]);
 
     setQuestion("");
+
+    setEditingConversationId(null);
+
+    setEditingTitle("");
 
     saveActiveConversation(null);
 
@@ -220,7 +245,9 @@ useEffect(() => {
       !id ||
       id === conversationId ||
       loading ||
-      switchingConversation
+      switchingConversation ||
+      savingTitle ||
+      deletingConversationId
     ) {
       return;
     }
@@ -273,33 +300,159 @@ useEffect(() => {
 
 
   // Generate conversation title
-  
-function getConversationTitle(conversation) {
+  function getConversationTitle(conversation) {
 
-  const text =
-    conversation.title ||
-    conversation.last_message ||
-    conversation.preview ||
-    conversation.first_message ||
-    "New Conversation";
+    const text =
+      conversation.title ||
+      conversation.last_message ||
+      conversation.preview ||
+      conversation.first_message ||
+      "New Conversation";
 
-  // Remove Markdown formatting
-  const cleanText = String(text)
-    .replace(/\*\*/g, "")
-    .replace(/__/g, "")
-    .replace(/\*/g, "")
-    .replace(/_/g, "")
-    .replace(/`/g, "")
-    .replace(/#{1,6}\s?/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+    const cleanText = String(text)
+      .replace(/\*\*/g, "")
+      .replace(/__/g, "")
+      .replace(/\*/g, "")
+      .replace(/_/g, "")
+      .replace(/`/g, "")
+      .replace(/#{1,6}\s?/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
 
-  return cleanText.length > 38
-    ? cleanText.substring(0, 38) + "..."
-    : cleanText;
+    return cleanText.length > 38
+      ? cleanText.substring(0, 38) + "..."
+      : cleanText;
 
-}
+  }
 
+
+  // Start editing a conversation title
+  function handleStartRename(conversation) {
+
+    setEditingConversationId(conversation.conversation_id);
+
+    setEditingTitle(
+      conversation.title ||
+      conversation.last_message ||
+      ""
+    );
+
+  }
+
+
+  // Cancel renaming
+  function handleCancelRename() {
+
+    setEditingConversationId(null);
+
+    setEditingTitle("");
+
+  }
+
+
+  // Save renamed conversation
+  async function handleSaveRename(conversationIdToRename) {
+
+    const newTitle = editingTitle.trim();
+
+    if (!newTitle) {
+
+      alert("Conversation title cannot be empty.");
+
+      return;
+
+    }
+
+    if (newTitle.length > 100) {
+
+      alert("Conversation title cannot exceed 100 characters.");
+
+      return;
+
+    }
+
+    try {
+
+      setSavingTitle(true);
+
+      await renameConversation(
+        conversationIdToRename,
+        newTitle
+      );
+
+      await loadConversations();
+
+      handleCancelRename();
+
+    } catch (error) {
+
+      console.error("Rename Conversation Error:", error);
+
+      alert(error.message || "Could not rename conversation.");
+
+    } finally {
+
+      setSavingTitle(false);
+
+    }
+
+  }
+
+
+  // Delete a conversation
+  async function handleDeleteConversation(id) {
+
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this conversation? All its messages will also be permanently deleted."
+    );
+
+    if (!confirmed) {
+
+      return;
+
+    }
+
+    try {
+
+      setDeletingConversationId(id);
+
+      await deleteConversation(id);
+
+      // If the active conversation is deleted,
+      // clear the current chat and start a new one.
+      if (id === conversationId) {
+
+        setMessages([]);
+
+        setQuestion("");
+
+        saveActiveConversation(null);
+
+      }
+
+      // If the deleted conversation was being edited,
+      // close the rename field.
+      if (id === editingConversationId) {
+
+        handleCancelRename();
+
+      }
+
+      await loadConversations();
+
+    } catch (error) {
+
+      console.error("Delete Conversation Error:", error);
+
+      alert(error.message || "Could not delete conversation.");
+
+    } finally {
+
+      setDeletingConversationId(null);
+
+    }
+
+  }
 
 
   // Send message to AI agent
@@ -312,7 +465,9 @@ function getConversationTitle(conversation) {
       loading ||
       switchingConversation
     ) {
+
       return;
+
     }
 
     setMessages((previousMessages) => [
@@ -401,7 +556,9 @@ function getConversationTitle(conversation) {
       currentMessage.pendingAction ||
       currentMessage.pendingChangeStatus !== "awaiting_confirmation"
     ) {
+
       return;
+
     }
 
     setMessages((previousMessages) =>
@@ -493,7 +650,9 @@ function getConversationTitle(conversation) {
 
       <aside
         className={`conversation-sidebar ${
-          sidebarOpen ? "conversation-sidebar-open" : "conversation-sidebar-closed"
+          sidebarOpen
+            ? "conversation-sidebar-open"
+            : "conversation-sidebar-closed"
         }`}
       >
 
@@ -512,7 +671,9 @@ function getConversationTitle(conversation) {
             onClick={() => setSidebarOpen(false)}
             title="Close conversation sidebar"
           >
+
             <PanelLeftClose size={18} />
+
           </button>
 
         </div>
@@ -523,7 +684,12 @@ function getConversationTitle(conversation) {
         <button
           className="new-chat-button"
           onClick={handleNewChat}
-          disabled={loading || switchingConversation}
+          disabled={
+            loading ||
+            switchingConversation ||
+            savingTitle ||
+            Boolean(deletingConversationId)
+          }
         >
 
           <Plus size={19} />
@@ -545,18 +711,26 @@ function getConversationTitle(conversation) {
           {loadingConversations ? (
 
             <div className="conversation-loading">
-              <LoaderCircle size={17} className="button-spinner" />
+
+              <LoaderCircle
+                size={17}
+                className="button-spinner"
+              />
+
               Loading conversations...
+
             </div>
 
           ) : conversations.length === 0 ? (
 
             <div className="conversation-empty">
+
               <MessageSquare size={24} />
 
               <p>No conversations yet.</p>
 
               <span>Start a new chat to begin.</span>
+
             </div>
 
           ) : (
@@ -569,25 +743,177 @@ function getConversationTitle(conversation) {
 
                 return (
 
-                  <button
+                  <div
                     key={id}
-                    className={`conversation-item ${
+                    className={`conversation-item-wrapper ${
                       conversationId === id
                         ? "conversation-item-active"
                         : ""
                     }`}
-                    onClick={() => handleSelectConversation(id)}
-                    disabled={loading || switchingConversation}
-                    title={getConversationTitle(conversation)}
                   >
 
-                    <MessageSquare size={17} />
+                    {/* Rename Input */}
 
-                    <span>
-                      {getConversationTitle(conversation)}
-                    </span>
+                    {editingConversationId === id ? (
 
-                  </button>
+                      <div className="conversation-rename-form">
+
+                        <input
+                          type="text"
+                          value={editingTitle}
+                          maxLength={100}
+                          autoFocus
+                          placeholder="Conversation name"
+                          onChange={(event) =>
+                            setEditingTitle(event.target.value)
+                          }
+                          onKeyDown={(event) => {
+
+                            if (event.key === "Enter") {
+
+                              event.preventDefault();
+
+                              handleSaveRename(id);
+
+                            }
+
+                            if (event.key === "Escape") {
+
+                              handleCancelRename();
+
+                            }
+
+                          }}
+                          disabled={savingTitle}
+                        />
+
+
+                        <button
+                          type="button"
+                          title="Save title"
+                          onClick={() => handleSaveRename(id)}
+                          disabled={
+                            savingTitle ||
+                            !editingTitle.trim()
+                          }
+                        >
+
+                          {savingTitle ? (
+
+                            <LoaderCircle
+                              size={16}
+                              className="button-spinner"
+                            />
+
+                          ) : (
+
+                            <Check size={16} />
+
+                          )}
+
+                        </button>
+
+
+                        <button
+                          type="button"
+                          title="Cancel rename"
+                          onClick={handleCancelRename}
+                          disabled={savingTitle}
+                        >
+
+                          <X size={16} />
+
+                        </button>
+
+                      </div>
+
+                    ) : (
+
+                      <>
+
+                        {/* Select Conversation */}
+
+                        <button
+                          type="button"
+                          className="conversation-select-button"
+                          onClick={() => handleSelectConversation(id)}
+                          disabled={
+                            loading ||
+                            switchingConversation ||
+                            savingTitle ||
+                            Boolean(deletingConversationId)
+                          }
+                          title={getConversationTitle(conversation)}
+                        >
+
+                          <MessageSquare size={17} />
+
+                          <span>
+                            {getConversationTitle(conversation)}
+                          </span>
+
+                        </button>
+
+
+                        {/* Rename and Delete Actions */}
+
+                        <div className="conversation-item-actions">
+
+                          <button
+                            type="button"
+                            title="Rename conversation"
+                            onClick={() =>
+                              handleStartRename(conversation)
+                            }
+                            disabled={
+                              loading ||
+                              switchingConversation ||
+                              savingTitle ||
+                              Boolean(deletingConversationId)
+                            }
+                          >
+
+                            <Pencil size={15} />
+
+                          </button>
+
+
+                          <button
+                            type="button"
+                            title="Delete conversation"
+                            onClick={() =>
+                              handleDeleteConversation(id)
+                            }
+                            disabled={
+                              loading ||
+                              switchingConversation ||
+                              savingTitle ||
+                              Boolean(deletingConversationId)
+                            }
+                          >
+
+                            {deletingConversationId === id ? (
+
+                              <LoaderCircle
+                                size={15}
+                                className="button-spinner"
+                              />
+
+                            ) : (
+
+                              <Trash2 size={15} />
+
+                            )}
+
+                          </button>
+
+                        </div>
+
+                      </>
+
+                    )}
+
+                  </div>
 
                 );
 
@@ -599,6 +925,8 @@ function getConversationTitle(conversation) {
 
         </div>
 
+
+        {/* Sidebar Footer */}
 
         <div className="conversation-sidebar-footer">
 
@@ -644,7 +972,10 @@ function getConversationTitle(conversation) {
 
           <div className="conversation-switch-loading">
 
-            <LoaderCircle size={25} className="button-spinner" />
+            <LoaderCircle
+              size={25}
+              className="button-spinner"
+            />
 
             <p>Loading conversation...</p>
 
@@ -657,7 +988,9 @@ function getConversationTitle(conversation) {
             <div className="assistant-welcome">
 
               <div className="assistant-bot-icon">
+
                 <Bot size={30} />
+
               </div>
 
               <h1>Welcome to InsightPilot AI</h1>
@@ -674,9 +1007,13 @@ function getConversationTitle(conversation) {
             <div className="assistant-suggestions">
 
               <h3>
+
                 <Sparkles size={17} />
+
                 Try asking something
+
               </h3>
+
 
               <div className="suggestion-grid">
 
@@ -696,7 +1033,9 @@ function getConversationTitle(conversation) {
                     >
 
                       <div className="suggestion-icon">
+
                         <Icon size={20} />
+
                       </div>
 
                       <h4>{item.title}</h4>
@@ -729,9 +1068,13 @@ function getConversationTitle(conversation) {
                 <div className="chat-message-icon">
 
                   {message.role === "user" ? (
+
                     <User size={18} />
+
                   ) : (
+
                     <Bot size={18} />
+
                   )}
 
                 </div>
@@ -740,15 +1083,19 @@ function getConversationTitle(conversation) {
                 <div className="chat-message-content">
 
                   <strong>
+
                     {message.role === "user"
                       ? "You"
                       : "InsightPilot AI"}
+
                   </strong>
 
 
                   {message.role === "assistant" ? (
 
                     <>
+
+                      {/* Markdown Response */}
 
                       <div className="markdown-content">
 
@@ -758,7 +1105,9 @@ function getConversationTitle(conversation) {
                             img: () => null
                           }}
                         >
+
                           {message.content}
+
                         </ReactMarkdown>
 
                       </div>
@@ -773,14 +1122,19 @@ function getConversationTitle(conversation) {
                           <div className="execution-panel-header">
 
                             <div className="execution-panel-title">
+
                               <Database size={18} />
+
                               <strong>Execution Details</strong>
+
                             </div>
 
                             <span className="execution-count">
+
                               {message.executionSteps.filter(
                                 (step) => step.status === "success"
                               ).length} completed
+
                             </span>
 
                           </div>
@@ -823,11 +1177,17 @@ function getConversationTitle(conversation) {
                                   >
 
                                     {isError ? (
+
                                       <X size={17} />
+
                                     ) : isPending ? (
+
                                       <ShieldCheck size={17} />
+
                                     ) : (
+
                                       <Check size={17} />
+
                                     )}
 
                                   </div>
@@ -1039,12 +1399,16 @@ function getConversationTitle(conversation) {
                                   >
 
                                     {message.pendingAction ? (
+
                                       <LoaderCircle
                                         size={17}
                                         className="button-spinner"
                                       />
+
                                     ) : (
+
                                       <Check size={17} />
+
                                     )}
 
                                     {isDelete ? "Confirm Delete" : "Confirm"}

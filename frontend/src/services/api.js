@@ -175,3 +175,77 @@ export async function getConversationMessages(conversationId) {
   }
 
 }
+
+ 
+// Rename an existing conversation
+export async function renameConversation(conversationId, title) {
+
+  try {
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/conversations/${encodeURIComponent(conversationId)}`,
+      {
+        method: "PATCH",
+
+        headers: {
+          "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+          title: title
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.detail || "Could not rename conversation."
+      );
+    }
+
+    return data;
+
+  } catch (error) {
+
+    console.error("Rename Conversation API Error:", error);
+
+    throw error;
+
+  }
+
+}
+
+
+// Delete an existing conversation
+export async function deleteConversation(conversationId) {
+
+  try {
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/conversations/${encodeURIComponent(conversationId)}`,
+      {
+        method: "DELETE"
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.detail || "Could not delete conversation."
+      );
+    }
+
+    return data;
+
+  } catch (error) {
+
+    console.error("Delete Conversation API Error:", error);
+
+    throw error;
+
+  }
+
+}

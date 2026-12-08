@@ -14,9 +14,7 @@ DATABASE_PATH = (
 
 
 def get_connection():
-    """
-    Create a connection to the conversation database.
-    """
+    """Create a connection to the conversation database."""
 
     DATABASE_PATH.parent.mkdir(
         parents=True,
@@ -37,20 +35,17 @@ def get_connection():
 
 
 def initialize_conversation_database():
-    """
-    Create conversation tables if they do not exist.
-    """
+    """Create conversation tables and migrate older databases."""
 
     connection = get_connection()
 
     try:
-        connection.execute(
-            "PRAGMA journal_mode = WAL"
-        )
+        connection.execute("PRAGMA journal_mode = WAL")
 
         connection.execute("""
             CREATE TABLE IF NOT EXISTS conversations (
                 conversation_id TEXT PRIMARY KEY,
+                title TEXT,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )
@@ -70,6 +65,34 @@ def initialize_conversation_database():
             )
         """)
 
+        # Migration for databases created before the title feature.
+        columns = connection.execute(
+            "PRAGMA table_info(conversations)"
+        ).fetchall()
+
+        column_names = [column["name"] for column in columns]
+
+        if "title" not in column_names:
+            connection.execute("""
+                ALTER TABLE conversations
+                ADD COLUMN title TEXT
+            """)
+
+        # Give existing conversations a title using their first user message.
+        connection.execute("""
+            UPDATE conversations
+            SET title = (
+                SELECT content
+                FROM conversation_messages
+                WHERE conversation_messages.conversation_id =
+                      conversations.conversation_id
+                  AND role = 'user'
+                ORDER BY id ASC
+                LIMIT 1
+            )
+            WHERE title IS NULL OR title = ''
+        """)
+
         connection.execute("""
             CREATE INDEX IF NOT EXISTS
             idx_conversation_messages
@@ -85,16 +108,11 @@ def initialize_conversation_database():
         connection.close()
 
 
-
-
 def get_conversation_history(
     conversation_id: str,
     limit: int = 6
 ) -> list:
-    """
-    Retrieve recent conversation messages while controlling
-    the amount of context sent to the AI model.
-    """
+    """Retrieve recent messages for AI conversation context."""
 
     MAX_HISTORY_CHARS = 6000
     MAX_MESSAGE_CHARS = 2500
@@ -147,36 +165,54 @@ def get_conversation_history(
         connection.close()
 
 
-
 def save_conversation_turn(
     conversation_id: str,
     question: str,
     answer: str
 ):
-    """
-    Save one complete user-assistant exchange.
-    """
+    """Save one user-assistant exchange."""
 
     connection = get_connection()
 
     try:
-        now = datetime.now(
-            timezone.utc
-        ).isoformat()
+        now = datetime.now(timezone.utc).isoformat()
+
+        # Use the first user question as the default conversation title.
+        default_title = question.strip()[:100] or "New Conversation"
 
         connection.execute("BEGIN IMMEDIATE")
 
         connection.execute("""
             INSERT OR IGNORE INTO conversations (
                 conversation_id,
+                title,
                 created_at,
                 updated_at
             )
-            VALUES (?, ?, ?)
+            VALUES (?, ?, ?, ?)
         """, (
             conversation_id,
+            default_title,
             now,
             now
+        ))
+
+        # Only fill the title automatically if it is currently empty.
+        # This preserves titles manually renamed by the user.
+        connection.execute("""
+            UPDATE conversations
+            SET
+                title = CASE
+                    WHEN title IS NULL OR title = ''
+                    THEN ?
+                    ELSE title
+                END,
+                updated_at = ?
+            WHERE conversation_id = ?
+        """, (
+            default_title,
+            now,
+            conversation_id
         ))
 
         connection.execute("""
@@ -209,15 +245,6 @@ def save_conversation_turn(
             now
         ))
 
-        connection.execute("""
-            UPDATE conversations
-            SET updated_at = ?
-            WHERE conversation_id = ?
-        """, (
-            now,
-            conversation_id
-        ))
-
         connection.commit()
 
     except Exception:
@@ -228,12 +255,8 @@ def save_conversation_turn(
         connection.close()
 
 
-
 def get_all_conversations():
-    """
-    Retrieve all conversations, ordered by most recently updated.
-    Include the latest message for sidebar display.
-    """
+    """Retrieve conversations ordered by most recent activity."""
 
     connection = get_connection()
 
@@ -241,6 +264,7 @@ def get_all_conversations():
         rows = connection.execute("""
             SELECT
                 c.conversation_id,
+                c.title,
                 c.created_at,
                 c.updated_at,
                 (
@@ -264,10 +288,7 @@ def get_all_conversations():
 
 
 def get_conversation_messages(conversation_id: str) -> list:
-    """
-    Retrieve all messages belonging to one conversation
-    in chronological order.
-    """
+    """Retrieve messages in chronological order."""
 
     connection = get_connection()
 
@@ -286,6 +307,59 @@ def get_conversation_messages(conversation_id: str) -> list:
             dict(row)
             for row in rows
         ]
+
+    finally:
+        connection.close()
+
+
+def rename_conversation(
+    conversation_id: str,
+    new_title: str
+) -> bool:
+    """Rename an existing conversation."""
+
+    title = new_title.strip()
+
+    if not title:
+        raise ValueError("Conversation title cannot be empty.")
+
+    if len(title) > 100:
+        raise ValueError("Conversation title cannot exceed 100 characters.")
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            UPDATE conversations
+            SET title = ?
+            WHERE conversation_id = ?
+        """, (
+            title,
+            conversation_id
+        ))
+
+        connection.commit()
+
+        return cursor.rowcount > 0
+
+    finally:
+        connection.close()
+
+
+def delete_conversation(conversation_id: str) -> bool:
+    """Delete a conversation and its messages."""
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            DELETE FROM conversations
+            WHERE conversation_id = ?
+        """, (conversation_id,))
+
+        connection.commit()
+
+        return cursor.rowcount > 0
 
     finally:
         connection.close()

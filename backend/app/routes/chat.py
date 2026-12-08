@@ -1,22 +1,29 @@
 
 from fastapi import APIRouter, HTTPException, status
+from pydantic import BaseModel
 
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.services.chat_service import get_chat_response
 
-from app.database.conversation_store import get_all_conversations
+from app.database.conversation_store import (
+    get_all_conversations,
+    get_conversation_messages,
+    rename_conversation,
+    delete_conversation
+)
 
 from app.database.write import (
     confirm_pending_change,
     cancel_pending_change
 )
 
-from app.database.conversation_store import (
-    get_all_conversations,
-    get_conversation_messages
-)
 
 router = APIRouter()
+
+
+# Request model for renaming a conversation
+class RenameConversationRequest(BaseModel):
+    title: str
 
 
 # Get all conversations
@@ -27,6 +34,7 @@ router = APIRouter()
 def list_conversations():
 
     return get_all_conversations()
+
 
 # Get messages from a specific conversation
 @router.get(
@@ -46,6 +54,62 @@ def get_messages(conversation_id: str):
     return {
         "conversation_id": conversation_id,
         "messages": messages
+    }
+
+
+# Rename a conversation
+@router.patch(
+    "/conversations/{conversation_id}",
+    status_code=status.HTTP_200_OK
+)
+def update_conversation_title(
+    conversation_id: str,
+    request: RenameConversationRequest
+):
+
+    try:
+        updated = rename_conversation(
+            conversation_id,
+            request.title
+        )
+
+        if not updated:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Conversation not found."
+            )
+
+        return {
+            "message": "Conversation renamed successfully.",
+            "conversation_id": conversation_id,
+            "title": request.title.strip()
+        }
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error)
+        )
+
+
+# Delete a conversation
+@router.delete(
+    "/conversations/{conversation_id}",
+    status_code=status.HTTP_200_OK
+)
+def remove_conversation(conversation_id: str):
+
+    deleted = delete_conversation(conversation_id)
+
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found."
+        )
+
+    return {
+        "message": "Conversation deleted successfully.",
+        "conversation_id": conversation_id
     }
 
 
