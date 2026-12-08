@@ -7,8 +7,7 @@ InsightPilot AI is an intelligent business analytics application that connects a
 
 Built with **Python, FastAPI, LangGraph, LangChain, SQLite, Pandas, Plotly, and React**, the application uses an AI-driven workflow to understand user queries, inspect database schemas, execute relevant tools, analyze results, and generate visual insights.
 
-<img width="452" height="439" alt="image" src="https://github.com/user-attachments/assets/eddbeb36-6652-40db-ab08-6ca37578a573" /><img width="459" height="437" alt="image" src="https://github.com/user-attachments/assets/224faa74-da3d-4a13-9300-078c3867d7ec" />
-<img width="251" height="440" alt="image" src="https://github.com/user-attachments/assets/c47a5a69-c0d6-46b8-a5d2-4dab6441bf2a" />
+<img width="452" height="439" alt="image" src="https://github.com/user-attachments/assets/eddbeb36-6652-40db-ab08-6ca37578a573" /><img width="459" height="437" alt="image" src="https://github.com/user-attachments/assets/224faa74-da3d-4a13-9300-078c3867d7ec" /><img width="251" height="440" alt="image" src="https://github.com/user-attachments/assets/c47a5a69-c0d6-46b8-a5d2-4dab6441bf2a" />
 
 
 
