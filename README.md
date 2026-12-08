@@ -1,119 +1,183 @@
 # InsightPilot AI 🤖
-### AI-Powered Business Intelligence Agent
+### An AI-Powered Business Intelligence Agent
 
-InsightPilot AI is an intelligent business analytics platform that allows users to interact with business data using natural language. Instead of manually writing SQL queries, users can ask questions in plain English and receive data-driven answers, analysis, and visualizations.
+**Ask business questions in natural language. Get data-driven answers, analytical insights, and visualizations.**
 
-Built using **Python, LangGraph, LangChain, Grok, FastAPI, SQLite, React and Plotly**, the project demonstrates how AI agents can connect language models with real database operations and analytical tools.
+InsightPilot AI is an intelligent business analytics application that connects a conversational AI interface with a structured database. It allows users to explore business data using natural-language questions instead of manually writing SQL queries.
+
+Built with **Python, FastAPI, LangGraph, LangChain, SQLite, Pandas, Plotly, and React**, the application uses an AI-driven workflow to understand user queries, inspect database schemas, execute relevant tools, analyze results, and generate visual insights.
+
+---
 
 ## ✨ Key Features
 
-- **Natural Language to Data Insights:** Ask business questions in plain English.
-- **AI Agent Workflow:** Uses LangGraph to coordinate tasks and tool execution.
-- **Database Exploration:** Inspects database schemas and retrieves relevant information.
-- **SQL Query Execution:** Executes SELECT queries to retrieve business data.
-- **Data Analysis:** Uses Pandas to analyse query results and calculate insights.
-- **Interactive Visualizations:** Generates charts using Plotly.
-- **Controlled Database Operations:** Supports proposed INSERT, UPDATE and DELETE operations with user confirmation.
-- **Conversation History:** Maintains multiple conversations with the ability to switch, rename and delete chats.
-- **Execution Visibility:** Displays the steps performed by the AI agent.
+### 🧠 AI-Powered Business Intelligence
+- Ask business-related questions using natural language.
+- Convert user intent into database operations and analytical workflows.
+- Generate contextual responses based on actual database results.
 
-## 🛠️ Tech Stack
+### ⚙️ Agentic Workflow with LangGraph
+- Organizes the analysis process into structured workflow steps.
+- Uses specialized tools to inspect schemas, retrieve data, analyze results, and create visualizations.
+- Supports multi-step execution instead of relying on a single LLM response.
+
+### 🗄️ Database Intelligence
+- Automatically inspects database schema before working with data.
+- Executes SQL SELECT queries to retrieve relevant records.
+- Uses SQLite for structured business data storage.
+
+### 📊 Data Analysis & Visualization
+- Uses Pandas for processing and analyzing query results.
+- Generates interactive charts using Plotly.
+- Presents analytical findings through conversational responses.
+
+### 🔐 Human-in-the-Loop Database Operations
+- Supports proposed INSERT, UPDATE, and DELETE operations.
+- Displays proposed database changes for user review.
+- Requires explicit user confirmation before executing a proposed change.
+- Supports cancellation and proposal expiry.
+
+### 💬 Persistent Conversation Management
+- Stores conversations and messages in a separate SQLite database.
+- Supports creating and switching between conversations.
+- Supports conversation renaming and deletion.
+- Maintains conversation history across sessions.
+
+### 🔍 Agent Execution Visibility
+- Displays execution steps so users can understand how the agent processes a query.
+- Provides visibility into the tools used during analysis.
+
+---
+
+## 🏗️ System Architecture
+
+```text
+                 USER
+                   |
+                   v
+          React + Vite Frontend
+                   |
+                   v
+             FastAPI Backend
+                   |
+                   v
+          LangGraph Agent Workflow
+                   |
+                   v
+              LLM Model
+                   |
+                   v
+           Agent Tool Execution
+                   |
+       +-----------+-----------+
+       |           |           |
+       v           v           v
+   Schema       SQL Query    Analysis
+ Inspection     Execution    with Pandas
+       |           |           |
+       +-----------+-----------+
+                   |
+                   v
+             SQLite Database
+                   |
+                   v
+          Plotly Visualization
+                   |
+                   v
+          AI-Generated Insights
+                   |
+                   v
+            Frontend Response
+```
+
+---
+
+## 🛠️ Technology Stack
 
 | Category | Technologies |
 |---|---|
-| Frontend | React.js, Vite, JavaScript, CSS |
+| Frontend | React.js, Vite, JavaScript |
 | Backend | Python, FastAPI |
-| AI & Agent Frameworks | Grok, LangChain, LangGraph |
+| AI Agent | LangGraph, LangChain |
+| LLM Integration | Groq API, configured LLM model |
 | Database | SQLite, SQL |
 | Data Analysis | Pandas |
 | Visualization | Plotly |
-| Validation | Pydantic |
+| Data Validation | Pydantic |
 | Version Control | Git, GitHub |
 
-## 🏗️ Architecture
+---
+
+## 💡 Example Questions
+
+Users can interact with the agent using questions such as:
+
+- What is the total revenue?
+- Compare the revenue of Mumbai and Pune.
+- Which product category contributes the most revenue?
+- Show the revenue distribution across regions.
+- Analyze the sales performance for each month.
+- Add a new sales record.
+- Update the quantity of a particular sales record.
+- Delete a sales record.
+
+The agent determines the relevant workflow and uses the available tools to process the request.
+
+---
+
+## 🔄 How the Agent Works
+
+1. **Receives the query:** The user submits a business question through the React interface.
+2. **Understands the intent:** The AI model interprets the user's request.
+3. **Inspects the database:** The agent retrieves the relevant database schema.
+4. **Executes tools:** It uses the appropriate SQL or analysis tools.
+5. **Analyzes results:** Pandas processes the retrieved data when required.
+6. **Creates visualizations:** Plotly generates charts for supported analytical requests.
+7. **Generates the response:** The agent returns findings and relevant visual insights to the frontend.
+
+For database modification requests, the application presents a proposed change and waits for user confirmation before execution.
+
+---
+
+## 📁 Project Structure
 
 ```text
-             User
-               |
-               v
-        React Frontend
-               |
-               v
-           FastAPI
-               |
-               v
-          LangGraph
-          Agent Workflow
-               |
-               v
-          Grok LLM
-               |
-               v
-        Agent Tools
-        /    |     \
-       /     |      \
-   Schema   SQL   Analysis
-   Tool     Tool    Tool
-       \     |      /
-        \    |     /
-          SQLite
-               |
-               v
-       Pandas Analysis
-               |
-               v
-       Plotly Visualization
-               |
-               v
-        AI Response
-               |
-               v
-         React UI
+InsightPilot-AI/
+│
+├── backend/
+│   ├── app/
+│   │   ├── database/
+│   │   ├── tools/
+│   │   ├── agents/
+│   │   ├── routes/
+│   │   └── main.py
+│   │
+│   ├── requirements.txt
+│   └── .env
+│
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── App.jsx
+│   │
+│   ├── package.json
+│   └── .env
+│
+└── README.md
 ```
 
-## 📊 Example Use Cases
+*Note: This is a high-level structure. Update folder names to match the actual repository.*
 
-Users can ask questions such as:
-
-- Which region has the highest revenue?
-- Compare total revenue between Mumbai and Pune.
-- What products are available in the database?
-- Show the sales performance by region.
-- Analyse the revenue distribution across categories.
-
-## 🖥️ Application Modules
-
-- **Dashboard:** Displays business statistics and key metrics.
-- **AI Assistant:** Interacts with the AI agent using natural language.
-- **Data Explorer:** Provides access to business data.
-- **Query History:** Tracks previous queries.
-- **Settings:** Application settings interface.
-
-## 🔐 Controlled Database Operations
-
-InsightPilot AI includes a confirmation-based workflow for proposed database modifications.
-
-1. The agent prepares a database change proposal.
-2. The user reviews the proposed operation.
-3. The user confirms or cancels the operation.
-4. The backend processes the approved action.
-
-This helps keep database modifications under user control.
+---
 
 ## 🚀 Getting Started
-
-### Prerequisites
-
-- Python 3.10+
-- Node.js and npm
-- Git
-- Groq API key
 
 ### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/webritgithub/InsightPilot-AI.git
-
 cd InsightPilot-AI
 ```
 
@@ -125,9 +189,8 @@ cd backend
 python -m venv venv
 ```
 
-Activate the virtual environment.
+Activate the virtual environment on Windows:
 
-**Windows:**
 ```bash
 venv\Scripts\activate
 ```
@@ -138,15 +201,9 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-Create a `.env` file and configure your API key and model settings according to the backend configuration.
+Create a `.env` file and configure the API credentials required by your LLM integration.
 
-Example:
-
-```env
-GROQ_API_KEY=your_api_key
-```
-
-Start the backend using your configured FastAPI entry point. For example, if your application is exposed as `app.main:app`:
+Start the FastAPI server using the actual application entry point:
 
 ```bash
 uvicorn app.main:app --reload
@@ -162,7 +219,7 @@ cd frontend
 npm install
 ```
 
-Configure the frontend API URL in `.env`:
+Create a `.env` file:
 
 ```env
 VITE_API_URL=http://127.0.0.1:8000
@@ -176,18 +233,37 @@ npm run dev
 
 Open the local URL displayed by Vite in your browser.
 
-## 🎯 Project Objective
+---
 
-The objective of InsightPilot AI is to simplify business data analysis by combining large language models, AI agent workflows, database operations and data visualization into a single interactive platform.
+## 🎯 Engineering Highlights
 
-It explores how AI agents can move beyond simple text generation and perform practical, tool-based analytical tasks.
+InsightPilot AI demonstrates practical implementation of:
 
-## Developed By
-
-**Ritika Poojary**
-
-[GitHub](https://github.com/webritgithub)
+- Building an AI agent that uses tools to perform real operations.
+- Orchestrating multi-step workflows with LangGraph.
+- Integrating LLM capabilities with backend APIs.
+- Inspecting database schemas and executing SQL queries.
+- Performing data analysis using Pandas.
+- Generating interactive data visualizations with Plotly.
+- Implementing human approval for database modifications.
+- Managing persistent conversations using SQLite.
+- Connecting a React frontend with a Python-based backend.
 
 ---
 
-*InsightPilot AI — Turning business questions into actionable data insights.*
+## 🚧 Currently in Development
+- **Security & Authorization:** Working on authentication, access control, and secure database operations.
+
+---
+
+## 👩‍💻 Developed By
+
+**Ritika Poojary**
+
+GitHub: [@webritgithub](https://github.com/webritgithub)
+
+Project Repository: [InsightPilot-AI](https://github.com/webritgithub/InsightPilot-AI)
+
+---
+
+*InsightPilot AI — Turning natural-language business questions into actionable data insights.*
